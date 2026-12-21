@@ -14,6 +14,9 @@ on:
       source_sha256:
         description: Expected SHA-256 of source archive
         required: true
+      release_id:
+        description: Numeric ID of the owner-created draft release
+        required: true
       release_tag:
         description: Existing draft release tag
         required: true
@@ -32,6 +35,7 @@ jobs:
       APK_SHA: ${{ inputs.signed_apk_sha256 }}
       SOURCE_SHA: ${{ inputs.source_sha256 }}
       RELEASE_TAG: ${{ inputs.release_tag }}
+      RELEASE_ID: ${{ inputs.release_id }}
     steps:
       - uses: actions/setup-java@v4
         with:
@@ -47,12 +51,14 @@ jobs:
           for name in ['APK_SHA','SOURCE_SHA']:
               assert re.fullmatch('[0-9a-f]{64}',os.environ[name])
           assert re.fullmatch('[0-9]+',os.environ['SOURCE_RUN'])
+          assert re.fullmatch('[0-9]+',os.environ['RELEASE_ID'])
           assert re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+',os.environ['RELEASE_TAG'])
           url=urllib.parse.urlsplit(os.environ['APK_URL'])
           assert url.scheme=='https' and url.hostname=='tmpfiles.org' and url.path.startswith('/dl/')
           PY
-          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq '.author.login')" = "$GITHUB_REPOSITORY_OWNER"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq '.draft')" = true
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.author.login')" = "$GITHUB_REPOSITORY_OWNER"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.draft')" = true
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.tag_name')" = "$RELEASE_TAG"
       - name: Fetch and verify exact files
         run: |
           mkdir -p original dist
@@ -64,4 +70,13 @@ jobs:
           grep -Fq 'Signer #1 certificate SHA-256 digest: ecce64510385eebfb16b88b1b4ebfe3d8a367540c0e47ee5447a70f33b045b23' dist/SIGNATURE.txt
           (cd dist && sha256sum wgkeybot-signed.apk wgkeytest-source.zip SIGNATURE.txt > SHA256SUMS)
       - name: Attach files to the owner's draft
-        run: gh release upload "$RELEASE_TAG" dist/wgkeybot-signed.apk dist/wgkeytest-source.zip dist/SHA256SUMS dist/SIGNATURE.txt --repo "$GITHUB_REPOSITORY"
+        run: |
+          for file in dist/wgkeybot-signed.apk dist/wgkeytest-source.zip dist/SHA256SUMS dist/SIGNATURE.txt; do
+            name=$(basename "$file")
+            curl --fail --silent --show-error \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              --header "Accept: application/vnd.github+json" \
+              --header "Content-Type: application/octet-stream" \
+              --data-binary "@$file" \
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$name"
+          done
