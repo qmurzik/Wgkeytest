@@ -36,6 +36,12 @@ export function createRelay({page,client,clock=Date.now}) {
     async fetch(request,env) {
       try {
         const url=new URL(request.url);const path=url.pathname;
+        if(request.method==='POST' && path==='/maintenance/prune') {
+          const origin=request.headers.get('Origin');if(origin && origin!==url.origin)throw new HttpError(403);
+          const now=clock();
+          await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now),env.DB.prepare('DELETE FROM limits WHERE expires_at <= ?').bind(now)]);
+          return reply({ok:true});
+        }
         if(request.method==='GET' && path==='/health')return reply({ok:true,service:'wgkeytest-pairing'});
         if(request.method==='GET' && path==='/')return new Response('<!doctype html><meta charset="utf-8"><title>WGKeyTest TV</title><h1>WGKeyTest TV</h1><p>Создайте QR в приложении на телевизоре и отсканируйте его телефоном.</p>',{headers:{...HEADERS,'Content-Type':'text/html; charset=utf-8'}});
         if(request.method==='GET' && /^\/pair\/[A-Za-z0-9_-]{43}$/.test(path))return new Response(page,{headers:{...HEADERS,'Content-Type':'text/html; charset=utf-8'}});

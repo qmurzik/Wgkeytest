@@ -1,0 +1,14 @@
+name: Clean expired pairing sessions
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Remove expired ciphertext and rate-limit counters
+        run: curl --fail --silent --show-error --retry 2 --max-time 30 --request POST https://wgkeytest-pairing.qmurzik7.workers.dev/maintenance/prune
