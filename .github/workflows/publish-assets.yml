@@ -1,0 +1,67 @@
+name: Publish verified release files
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Successful Build TV release run
+        required: true
+      signed_apk_url:
+        description: Temporary HTTPS download URL for the locally signed APK
+        required: true
+      signed_apk_sha256:
+        description: Expected SHA-256 of signed APK
+        required: true
+      source_sha256:
+        description: Expected SHA-256 of source archive
+        required: true
+      release_tag:
+        description: Existing draft release tag
+        required: true
+        default: v3.5.0
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_RUN: ${{ inputs.source_run_id }}
+      APK_URL: ${{ inputs.signed_apk_url }}
+      APK_SHA: ${{ inputs.signed_apk_sha256 }}
+      SOURCE_SHA: ${{ inputs.source_sha256 }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;36.0.0'
+      - name: Validate inputs and draft ownership
+        run: |
+          python3 - <<'PY'
+          import os,re,urllib.parse
+          for name in ['APK_SHA','SOURCE_SHA']:
+              assert re.fullmatch('[0-9a-f]{64}',os.environ[name])
+          assert re.fullmatch('[0-9]+',os.environ['SOURCE_RUN'])
+          assert re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+',os.environ['RELEASE_TAG'])
+          url=urllib.parse.urlsplit(os.environ['APK_URL'])
+          assert url.scheme=='https' and url.hostname=='tmpfiles.org' and url.path.startswith('/dl/')
+          PY
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq '.author.login')" = "$GITHUB_REPOSITORY_OWNER"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq '.draft')" = true
+      - name: Fetch and verify exact files
+        run: |
+          mkdir -p original dist
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name wgkeytest-tv-release --dir original
+          cp original/wgkeytest-source.zip dist/wgkeytest-source.zip
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' "$APK_URL" --output dist/wgkeybot-signed.apk
+          printf '%s  %s\n' "$APK_SHA" dist/wgkeybot-signed.apk "$SOURCE_SHA" dist/wgkeytest-source.zip | sha256sum --check
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs dist/wgkeybot-signed.apk | tee dist/SIGNATURE.txt
+          grep -Fq 'Signer #1 certificate SHA-256 digest: ecce64510385eebfb16b88b1b4ebfe3d8a367540c0e47ee5447a70f33b045b23' dist/SIGNATURE.txt
+          (cd dist && sha256sum wgkeybot-signed.apk wgkeytest-source.zip SIGNATURE.txt > SHA256SUMS)
+      - name: Attach files to the owner's draft
+        run: gh release upload "$RELEASE_TAG" dist/wgkeybot-signed.apk dist/wgkeytest-source.zip dist/SHA256SUMS dist/SIGNATURE.txt --repo "$GITHUB_REPOSITORY"
