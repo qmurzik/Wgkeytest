@@ -66,6 +66,8 @@ class TvTokenKeyboard(
             .setOnClickListener { clear() }
         rootView.findViewById<View>(R.id.tv_key_paste)
             .setOnClickListener { paste() }
+        rootView.findViewById<View>(R.id.tv_key_dash).setOnClickListener { appendChar('-') }
+        rootView.findViewById<View>(R.id.tv_key_underscore).setOnClickListener { appendChar('_') }
         caseKey.setOnClickListener { toggleCase() }
         connectKey.setOnClickListener { connect() }
 
@@ -182,7 +184,7 @@ class TvTokenKeyboard(
      */
     private fun wireGridFocus() {
         val navKeys = listOf(
-            R.id.tv_key_left, R.id.tv_key_right, R.id.tv_key_backspace, R.id.tv_key_clear, R.id.tv_key_case
+            R.id.tv_key_left, R.id.tv_key_right, R.id.tv_key_backspace, R.id.tv_key_clear, R.id.tv_key_dash, R.id.tv_key_underscore, R.id.tv_key_case
         )
         val lastRowStart = (gridKeys.size - 1) / GRID_COLUMNS * GRID_COLUMNS
 

@@ -4,6 +4,9 @@
  */
 package com.wireguard.android.activity
 
+import com.wireguard.android.util.tvLayoutWrapped
+import com.wireguard.android.util.lockPortraitOnPhone
+
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
@@ -23,10 +26,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class TvMainActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(newBase.tvLayoutWrapped())
+
     private var selectedTunnel: ObservableTunnel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lockPortraitOnPhone()
 
         setContentView(R.layout.tv_main_activity)
 

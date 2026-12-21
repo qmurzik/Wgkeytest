@@ -24,6 +24,7 @@ import com.wireguard.android.databinding.VkLinksActivityBinding
 import com.wireguard.android.turn.ExpertSettings
 import com.wireguard.android.turn.VkLinkChecker
 import com.wireguard.android.turn.VkLinks
+import com.wireguard.android.util.tvLayoutWrapped
 import com.wireguard.android.util.localeWrapped
 import com.wireguard.android.util.lockPortraitOnPhone
 import kotlinx.coroutines.launch
@@ -42,7 +43,7 @@ import kotlinx.coroutines.launch
  */
 class VkLinksActivity : AppCompatActivity() {
 
-    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.localeWrapped())
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.localeWrapped().tvLayoutWrapped())
 
     private lateinit var binding: VkLinksActivityBinding
     private val expert: ExpertSettings get() = ExpertSettings.getInstance(this)

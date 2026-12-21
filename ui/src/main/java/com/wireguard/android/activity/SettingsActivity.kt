@@ -4,6 +4,8 @@
  */
 package com.wireguard.android.activity
 
+import com.wireguard.android.util.lockPortraitOnPhone
+
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -14,6 +16,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.commit
+import com.wireguard.android.util.tvLayoutWrapped
 import com.wireguard.android.util.localeWrapped
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
@@ -30,10 +33,11 @@ import kotlinx.coroutines.launch
  */
 class SettingsActivity : AppCompatActivity() {
 
-    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.localeWrapped())
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.localeWrapped().tvLayoutWrapped())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lockPortraitOnPhone()
         if (supportFragmentManager.findFragmentById(android.R.id.content) == null) {
             supportFragmentManager.commit {
                 add(android.R.id.content, SettingsFragment())

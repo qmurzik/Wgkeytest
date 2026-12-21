@@ -5,6 +5,8 @@
 
 package com.wireguard.android.activity
 
+import com.wireguard.android.util.lockPortraitOnPhone
+
 import android.content.ClipData
 import android.content.Context
 import android.content.ClipDescription.compareMimeTypes
@@ -40,6 +42,7 @@ import com.google.android.material.textview.MaterialTextView
 import com.wireguard.android.Application
 import com.wireguard.android.BuildConfig
 import com.wireguard.android.R
+import com.wireguard.android.util.tvLayoutWrapped
 import com.wireguard.android.util.localeWrapped
 import com.wireguard.android.databinding.LogViewerActivityBinding
 import com.wireguard.android.util.DownloadsFileSaver
@@ -67,7 +70,7 @@ import java.util.regex.Pattern
 
 class LogViewerActivity : AppCompatActivity() {
 
-    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.localeWrapped())
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.localeWrapped().tvLayoutWrapped())
     private lateinit var binding: LogViewerActivityBinding
     private lateinit var logAdapter: LogEntryAdapter
     private var logLines = CircularArray<LogLine>()
@@ -101,6 +104,7 @@ class LogViewerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lockPortraitOnPhone()
         binding = LogViewerActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)

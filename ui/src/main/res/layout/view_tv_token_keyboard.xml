@@ -117,16 +117,18 @@
             android:id="@+id/tv_key_clear"
             style="@style/Widget.WGKeyBot.Tv.Key.Action"
             android:nextFocusLeft="@id/tv_key_backspace"
-            android:nextFocusRight="@id/tv_key_case"
+            android:nextFocusRight="@id/tv_key_dash"
             android:nextFocusDown="@id/tv_key_connect"
             android:text="@string/tv_keyboard_clear"
             android:textSize="@dimen/wgk_tv_text_key_small" />
 
+        <TextView android:id="@+id/tv_key_dash" style="@style/Widget.WGKeyBot.Tv.Key.Action" android:text="-" android:contentDescription="@string/wgkt_dash" android:nextFocusLeft="@id/tv_key_clear" android:nextFocusRight="@id/tv_key_underscore" android:nextFocusDown="@id/tv_key_connect" />
+        <TextView android:id="@+id/tv_key_underscore" style="@style/Widget.WGKeyBot.Tv.Key.Action" android:text="_" android:contentDescription="@string/wgkt_underscore" android:nextFocusLeft="@id/tv_key_dash" android:nextFocusRight="@id/tv_key_case" android:nextFocusDown="@id/tv_key_connect" />
         <TextView
             android:id="@+id/tv_key_case"
             style="@style/Widget.WGKeyBot.Tv.Key.Action"
             android:contentDescription="@string/wgk_tv_kb_case"
-            android:nextFocusLeft="@id/tv_key_clear"
+            android:nextFocusLeft="@id/tv_key_underscore"
             android:nextFocusRight="@id/tv_key_case"
             android:nextFocusDown="@id/tv_key_connect"
             android:textSize="@dimen/wgk_tv_text_key_small" />

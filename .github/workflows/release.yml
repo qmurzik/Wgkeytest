@@ -1,119 +1,69 @@
-name: Android Release
+name: Build TV release
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: "recursive"
-          fetch-depth: 0
-
-      - name: set up JDK 17
-        uses: actions/setup-java@v4
+          submodules: recursive
+      - uses: actions/setup-java@v4
         with:
-          java-version: "17"
-          distribution: "temurin"
+          distribution: temurin
+          java-version: '17'
           cache: gradle
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/setup-go@v5
         with:
-          go-version: "1.27"
+          go-version: '1.27'
           cache-dependency-path: tunnel/tools/libwg-go/go.sum
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3
         with:
-          packages: |
-            build-tools;29.0.3
-             build-tools;34.0.0
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Derive version
-        id: version
-        run: |
-          if [[ "${{ github.ref_type }}" == "tag" ]]; then
-            VERSION_NAME="${GITHUB_REF_NAME#v}"
-            if ! [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::error::Tag '$GITHUB_REF_NAME' is not a strict vMAJOR.MINOR.PATCH semver"
-              exit 1
-            fi
-            IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION_NAME"
-            VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
-          else
-            VERSION_NAME=$(grep wireguardVersionName gradle.properties | cut -d'=' -f2)
-            VERSION_CODE=$(grep wireguardVersionCode gradle.properties | cut -d'=' -f2)
-            echo "workflow_dispatch — using gradle.properties"
-          fi
-          echo "version=$VERSION_NAME" >> $GITHUB_OUTPUT
-          echo "version_code=$VERSION_CODE" >> $GITHUB_OUTPUT
-          echo "Version: $VERSION_NAME (code $VERSION_CODE)"
-
-      - name: Build with Gradle
-        run: |
-          ./gradlew :ui:assembleRelease \
-            -PwireguardVersionName=${{ steps.version.outputs.version }} \
-            -PwireguardVersionCode=${{ steps.version.outputs.version_code }} \
-            -PwgkReleasesRepo=${{ github.repository }} \
-            --stacktrace
-
-      - name: Generate release notes
-        id: release_notes
-        run: |
-          PREVIOUS_TAG=$(git tag --sort=-creatordate | grep -v "^${{ github.ref_name }}$" | head -n 1)
-
-          if [ -n "$PREVIOUS_TAG" ]; then
-            echo "Generating notes from $PREVIOUS_TAG to HEAD"
-            COMMITS=$(git log --pretty=format:"- %s (%h)" $PREVIOUS_TAG..HEAD)
-            CHANGELOG_LINK="https://github.com/${{ github.repository }}/compare/${PREVIOUS_TAG}...${{ github.ref_name }}"
-          else
-            echo "No previous tag found, using all commits"
-            COMMITS=$(git log --pretty=format:"- %s (%h)")
-            CHANGELOG_LINK="Initial release"
-          fi
-
-          cat > RELEASE_NOTES.md << EOF
-          ## What's Changed
-
-          $COMMITS
-
-          $CHANGELOG_LINK
-          EOF
-
-          echo "release_notes_file=RELEASE_NOTES.md" >> $GITHUB_OUTPUT
-      - name: Rename APK
-        run: mv ui/build/outputs/apk/release/ui-release.apk ui/build/outputs/apk/release/wgkeybot.apk
-
-      - name: Sign APK
-        uses: r0adkll/sign-android-release@v1
-        id: sign_app
-        with:
-          releaseDirectory: ui/build/outputs/apk/release
-          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
-          alias: ${{ secrets.ALIAS }}
-          keyStorePassword: ${{ secrets.KEYSTORE_PASSWORD }}
-          keyPassword: ${{ secrets.KEY_PASSWORD }}
-
-      - name: Create Release
-        id: create_release
-        uses: softprops/action-gh-release@v2
-        with:
-          #files: ui/build/outputs/apk/release/wg-turn-v${{ steps.version.outputs.version }}.apk
-          files: ${{ steps.sign_app.outputs.signedReleaseFile }}
-          draft: false
-          prerelease: false
-          body_path: ${{ steps.release_notes.outputs.release_notes_file }}
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Restore private signing key
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TV_SIGNING_KEY: ${{ secrets.TV_SIGNING_KEY }}
+        run: |
+          if [ -z "$TV_SIGNING_KEY" ]; then
+            echo "Signing secrets are not configured; building an unsigned artifact for local signing."
+            exit 0
+          fi
+          echo "TV_KEYSTORE_PATH=$RUNNER_TEMP/wgkeytest-tv.p12" >> "$GITHUB_ENV"
+          printf '%s' "$TV_SIGNING_KEY" | base64 --decode > "$RUNNER_TEMP/wgkeytest-tv.p12"
+          chmod 600 "$RUNNER_TEMP/wgkeytest-tv.p12"
+      - name: Build signed TV APK and run focused regression checks
+        env:
+          TV_KEYSTORE_PASSWORD: ${{ secrets.TV_KEYSTORE_PASSWORD }}
+          TV_KEY_ALIAS: wgkeytest-tv
+        run: |
+          chmod +x gradlew
+          ./gradlew :ui:assembleRelease :ui:testReleaseUnitTest \
+            --tests com.wireguard.android.widget.TvPointerGestureTest \
+            --tests com.wireguard.android.util.VkLoginWebModeTest \
+            --tests com.wireguard.android.pairing.PairingCryptoTest \
+            --console=plain --max-workers=2
+      - name: Package release files
+        run: |
+          mkdir -p dist
+          if [ -f ui/build/outputs/apk/release/ui-release.apk ]; then
+            cp ui/build/outputs/apk/release/ui-release.apk dist/wgkeybot-signed.apk
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose dist/wgkeybot-signed.apk
+          else
+            cp ui/build/outputs/apk/release/ui-release-unsigned.apk dist/wgkeytest-unsigned.apk
+          fi
+          python3 scripts/source_archive.py
+          (cd dist && sha256sum *.apk wgkeytest-source.zip > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wgkeytest-tv-release
+          path: dist/*
+          retention-days: 30
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/wgkeytest-tv.p12"

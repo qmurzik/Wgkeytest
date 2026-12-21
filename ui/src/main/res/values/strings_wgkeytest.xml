@@ -1,0 +1,20 @@
+<resources>
+    <string name="wgkt_app_name">WGKeyTest TV</string>
+    <string name="wgkt_dash">Дефис</string><string name="wgkt_underscore">Нижнее подчёркивание</string>
+    <string name="wgkt_vk_qr">QR ВК</string><string name="wgkt_vk_phone">По номеру</string><string name="wgkt_controls">Пульт</string>
+    <string name="wgkt_fields">Поля</string><string name="wgkt_cursor">Курсор</string><string name="wgkt_drag">Тянуть</string><string name="wgkt_keyboard">Клавиатура</string><string name="wgkt_up">Выше</string><string name="wgkt_down">Ниже</string>
+    <string name="wgkt_pointer_hint">Стрелки — курсор, OK — нажать, BACK — панель.</string>
+    <string name="wgkt_drag_hint">Наведите на ползунок. OK — зажать, стрелки — переместить, OK — отпустить. BACK — отменить.</string>
+    <string name="wgkt_select_field">Сначала нажмите на поле на странице.</string>
+    <string name="wgkt_vk_qr_hint">Отсканируйте QR на странице ВК сканером в приложении ВК на телефоне. Подтвердите вход; ВК может показать код для подтверждения. Для нового QR нажмите «QR ВК».</string>
+    <string name="wgkt_vk_phone_hint">«Пульт → Курсор»: стрелки двигают, OK нажимает. «Тянуть»: OK зажимает, стрелки двигают, повторный OK отпускает. BACK — панель.</string>
+    <string name="wgkt_pair">Подключить с телефона</string><string name="wgkt_manual">Ввести ключ пультом</string>
+    <string name="wgkt_pair_title">Подключим WGKeyTest TV</string>
+    <string name="wgkt_pair_help">Отсканируйте QR камерой телефона и отправьте новый TV-ключ или полную ссылку от бота.</string>
+    <string name="wgkt_pair_renew">Новый QR</string><string name="wgkt_pair_loading">Проверяем и применяем ключ…</string>
+    <string name="wgkt_pair_wait">Ждём телефон · осталось %1$d с</string><string name="wgkt_pair_expired">Сеанс истёк или отменён. Создайте новый QR.</string>
+    <string name="wgkt_pair_network">Сеть недоступна или сеанс завершён. Создайте новый QR либо введите ключ пультом.</string>
+    <string name="wgkt_pair_confirm">Принять ключ с телефона?</string>
+    <string name="wgkt_pair_confirm_help">Если ключ отправили вы, нажмите OK. Только после подтверждения ключ будет расшифрован и активирован. Для TV получите отдельный ключ у бота.</string>
+    <string name="wgkt_pair_done">Ключ добавлен. Теперь можно подключаться и войти в ВК.</string>
+</resources>

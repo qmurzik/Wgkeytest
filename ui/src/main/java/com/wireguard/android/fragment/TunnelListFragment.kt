@@ -91,6 +91,11 @@ import com.wireguard.android.util.formatConfigLoadedAt
 import com.wireguard.android.util.formatSubscriptionDay
 import com.wireguard.android.util.isTv
 import com.wireguard.android.widget.TvTokenKeyboard
+import com.wireguard.android.pairing.TvPairingDialog
+import com.wireguard.android.util.tvRemoteFocus
+import androidx.activity.OnBackPressedCallback
+import android.widget.LinearLayout
+import androidx.appcompat.widget.AppCompatButton
 import com.wireguard.android.xray.DirectCheck
 import com.wireguard.android.xray.ProtocolChoice
 import com.wireguard.android.xray.VlessRules
@@ -111,6 +116,8 @@ class TunnelListFragment : BaseFragment() {
     private val vm: TunnelListViewModel by viewModels()
     private var pendingTunnel: ObservableTunnel? = null
     private var tvKeyboard: TvTokenKeyboard? = null
+    private var tvManualInput=false
+    private var tvPairActions: View?=null
     /** «Уже есть токен?» was tapped: keep the field open across re-renders. */
     private var tokenSectionOpen = false
     private var refreshAnim: ObjectAnimator? = null
@@ -285,6 +292,13 @@ class TunnelListFragment : BaseFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner,object: OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if(tvManualInput && binding?.wgkNoConfigContainer?.isVisible==true) {
+                    tvManualInput=false;binding?.let {showTvInputActions(it)}
+                } else {isEnabled=false;requireActivity().onBackPressedDispatcher.onBackPressed();isEnabled=true}
+            }
+        })
         observeSessionClock()
         binding?.wgkTetherPanel?.let { tetherPanel?.bind(it, viewLifecycleOwner) }
         // A copy of the subscription fetched after a VLESS connect may change
@@ -321,6 +335,7 @@ class TunnelListFragment : BaseFragment() {
         renderedSlotKey = null
         protocolRendered = null
         tetherPanel?.unbind()
+        tvKeyboard?.detach();tvKeyboard=null;tvPairActions=null
         binding = null
         _prefs = null
         super.onDestroyView()
@@ -845,12 +860,12 @@ class TunnelListFragment : BaseFragment() {
         val tvKeyCard = b.wgkTvKeyCard
         b.wgkNoKeyTitle.text = getString(when {
             expired -> R.string.wgk_expired_title
-            tvKeyCard != null -> R.string.wgk_tv_no_key_title
+            tvKeyCard != null -> R.string.wgkt_pair_title
             else -> R.string.wgk_no_key_title
         })
         b.wgkNoKeySubtitle.text = getString(when {
             expired -> R.string.wgk_expired_subtitle
-            tvKeyCard != null -> R.string.wgk_tv_no_key_subtitle
+            tvKeyCard != null -> R.string.wgkt_pair_help
             else -> R.string.wgk_no_key_subtitle
         })
         tvKeyCard?.isVisible = !expired
@@ -867,16 +882,7 @@ class TunnelListFragment : BaseFragment() {
             b.wgkTokenSection?.isVisible = false
             b.wgkTokenInputWrapper.isVisible = false
             b.wgkConnectWithTokenBtn.isVisible = false
-            if (tvKeyboard == null) {
-                tvKeyboard = TvTokenKeyboard(requireContext()) { token ->
-                    initConnection(token)
-                }
-            }
-            tvKeyboard?.setVisible(true)
-            // Mount into the dedicated TV keyboard column; fall back to the
-            // container itself on layouts without it (defensive — TV layout has it).
-            val keyboardHost = (b.wgkTvKeyboardHost ?: b.wgkNoConfigContainer) as? ViewGroup
-            if (keyboardHost != null) tvKeyboard?.attachTo(keyboardHost)
+            showTvInputActions(b)
         } else {
             // The bot is the route; the token field is folded until asked for, so
             // a fresh install is not invited to paste the download link into it.
@@ -914,9 +920,33 @@ class TunnelListFragment : BaseFragment() {
         }
     }
 
+    fun showTvManualInput() {tvManualInput=true;binding?.let {showTvInputActions(it)}}
+    private fun showTvInputActions(b: TunnelListFragmentBinding) {
+        val host=(b.wgkTvKeyboardHost ?: b.wgkNoConfigContainer) as? ViewGroup ?: return
+        if(tvManualInput) {
+            tvPairActions?.let {(it.parent as? ViewGroup)?.removeView(it)}
+            if(tvKeyboard==null)tvKeyboard=TvTokenKeyboard(requireContext()) {initConnection(it)}
+            tvKeyboard?.setVisible(true)
+            if(tvKeyboard?.rootView?.parent !== host)tvKeyboard?.attachTo(host)
+        } else {
+            tvKeyboard?.detach()
+            if(tvPairActions?.parent === host)return
+            val row=LinearLayout(requireContext()).apply {orientation=LinearLayout.VERTICAL}
+            fun button(label: Int,click: () -> Unit)=AppCompatButton(requireContext()).apply {
+                setText(label);tvRemoteFocus();setOnClickListener {click()};row.addView(this,LinearLayout.LayoutParams(-1,-2))
+            }
+            val primary=button(R.string.wgkt_pair) {
+                if(childFragmentManager.findFragmentByTag("tv-pair")==null)TvPairingDialog().show(childFragmentManager,"tv-pair")
+            }
+            button(R.string.wgkt_manual) {showTvManualInput()}
+            host.addView(row);tvPairActions=row
+            primary.post {if(primary.isAttachedToWindow)primary.requestFocus()}
+        }
+    }
+
     /** Forward physical keyboard events to the TV keyboard when it is visible. */
     fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
-        tvKeyboard?.takeIf { it.rootView.isVisible }?.handleKey(event) == true
+        tvKeyboard?.takeIf { it.rootView.isVisible && it.rootView.hasFocus() && childFragmentManager.findFragmentByTag("tv-pair")==null }?.handleKey(event) == true
 
     private fun initConnection(token: String) {
         val b = binding ?: return
@@ -1834,8 +1864,7 @@ class TunnelListFragment : BaseFragment() {
     }
 
     /** Every entry point uses the same validated bootstrap and refresh state. */
-    suspend fun applyConnection(prepared: ConnectionImport.Prepared) {
-        val auth = AuthStore.getInstance(requireContext())
+    suspend fun applyConnection(prepared: ConnectionImport.Prepared,auth: AuthStore=AuthStore.getInstance(requireContext())) {
         val tunnel = ConnectionImport.apply(prepared, ::persistConfig) {
             ConnectionImport.saveSession(auth, it)
             vm.pendingAutoRefresh = false
@@ -1843,7 +1872,8 @@ class TunnelListFragment : BaseFragment() {
         context?.let { SubscriptionReminder.sync(it) }
         // A new link: its subscription fetched now (XrayConnect.fetchIfMissing).
         context?.let { XrayConnect.fetchIfMissingInBackground(it, "config imported") }
-        finishConfigUpdate(tunnel, reconnect = true, showFeedback = true)
+        if(isAdded && view!=null && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+            finishConfigUpdate(tunnel, reconnect = true, showFeedback = true)
     }
 
     // Shared entry point used by both the refresh button and deeplink import.

@@ -31,6 +31,7 @@ android {
         // absent; release.yml passes the repository it is running in.
         buildConfigField("String", "RELEASES_REPO",
             "\"${providers.gradleProperty("wgkReleasesRepo").getOrElse("")}\"")
+        buildConfigField("String", "PAIRING_RELAY_URL", "\"https://wgkeybot-tv-pairing.qmurzik7.chatgpt.site\"")
         ndk {
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a"))
         }
@@ -45,11 +46,19 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
     }
+    signingConfigs {
+        if (providers.environmentVariable("TV_KEYSTORE_PATH").isPresent) create("tvRelease") {
+            storeFile = file(providers.environmentVariable("TV_KEYSTORE_PATH").get())
+            storePassword = providers.environmentVariable("TV_KEYSTORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("TV_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("TV_KEYSTORE_PASSWORD").get()
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("tvRelease")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-android-optimize.txt")
             packaging {
                 resources {

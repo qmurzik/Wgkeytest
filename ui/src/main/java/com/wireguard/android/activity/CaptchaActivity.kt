@@ -4,6 +4,9 @@
  */
 package com.wireguard.android.activity
 
+import com.wireguard.android.util.isTv
+import com.wireguard.android.util.lockPortraitOnPhone
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -29,6 +32,10 @@ import java.util.concurrent.TimeUnit
  * via JavaScript injection.
  */
 class CaptchaActivity : AppCompatActivity() {
+    private var tvControls: com.wireguard.android.widget.TvWebControls? = null
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean = if(tvControls?.dispatch(event)==true) true else super.dispatchKeyEvent(event)
+    override fun onPause() { tvControls?.cancelGesture(); super.onPause() }
+
 
     private var didBindNetwork = false
     private var reloadCount = 0
@@ -36,6 +43,7 @@ class CaptchaActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lockPortraitOnPhone()
 
         liveActivity = WeakReference(this)
 
@@ -110,7 +118,19 @@ class CaptchaActivity : AppCompatActivity() {
         // happen later during page load / render.
         LocaleGuard.restore(this)
 
-        setContentView(webView)
+        if(isTv()) {
+            val root=android.widget.LinearLayout(this).apply {
+                orientation=android.widget.LinearLayout.VERTICAL
+                setPadding(24,16,24,16)
+                setBackgroundColor(getColor(com.wireguard.android.R.color.wgk_background))
+            }
+            root.addView(webView,android.widget.LinearLayout.LayoutParams(-1,0,1f))
+            tvControls=com.wireguard.android.widget.TvWebControls(webView)
+            setContentView(root)
+            onBackPressedDispatcher.addCallback(this,object: androidx.activity.OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() { if(tvControls?.handleBack()!=true) finish() }
+            })
+        } else setContentView(webView)
         if (BuildConfig.DEBUG) {
             Log.d(TAG, "Waiting ${DEBUG_INSPECTION_DELAY_MS}ms for DevTools before loading captcha")
             webView.postDelayed({
@@ -157,6 +177,7 @@ class CaptchaActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        tvControls?.cancelGesture()
         if (liveActivity?.get() === this) liveActivity = null
         if (didBindNetwork) {
             didBindNetwork = false

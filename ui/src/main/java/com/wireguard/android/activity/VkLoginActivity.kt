@@ -21,6 +21,12 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebSettings
+import android.view.KeyEvent
+import androidx.activity.OnBackPressedCallback
+import com.wireguard.android.widget.TvWebControls
+import com.wireguard.android.util.VkLoginWebMode
+import com.wireguard.android.util.isTv
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -38,6 +44,7 @@ import com.wireguard.android.turn.TurnStartFatal
 import com.wireguard.android.turn.VkAccount
 import com.wireguard.android.util.LocaleGuard
 import com.wireguard.android.util.applicationScope
+import com.wireguard.android.util.tvLayoutWrapped
 import com.wireguard.android.util.localeWrapped
 import com.wireguard.android.util.lockPortraitOnPhone
 import kotlinx.coroutines.launch
@@ -61,12 +68,14 @@ import kotlinx.coroutines.launch
  */
 class VkLoginActivity : AppCompatActivity() {
 
-    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.localeWrapped())
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.localeWrapped().tvLayoutWrapped())
 
     private lateinit var binding: VkLoginActivityBinding
     private val handler = Handler(Looper.getMainLooper())
     private var done = false
     private var pageFocused = false
+    private var tvControls: TvWebControls? = null
+    private lateinit var originalUserAgent: String
     private var didBindNetwork = false
 
     private val poll = object : Runnable {
@@ -93,6 +102,17 @@ class VkLoginActivity : AppCompatActivity() {
         didBindNetwork = CaptchaNetworkBinding.bind(this)
 
         val web = binding.wgkVkLoginWeb
+        originalUserAgent=WebSettings.getDefaultUserAgent(this)
+        if(isTv()) {
+            tvControls=TvWebControls(web) { loadTvLogin(it) }
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        onBackPressedDispatcher.addCallback(this,object: OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if(tvControls?.handleBack()==true) return
+                if(web.canGoBack()) web.goBack() else finish()
+            }
+        })
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         val cookies = CookieManager.getInstance()
@@ -100,6 +120,9 @@ class VkLoginActivity : AppCompatActivity() {
         // VK ID signs in across id.vk.ru, login.vk.ru and vk.ru.
         cookies.setAcceptThirdPartyCookies(web, true)
         web.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView,url: String?,favicon: android.graphics.Bitmap?) {
+                tvControls?.cancelGesture(); binding.wgkVkLoginProgress.isVisible=true
+            }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 // "Sign in with the VK app" and the like leave the WebView, and
                 // the session would never come back to it: stay on the web pages.
@@ -122,19 +145,35 @@ class VkLoginActivity : AppCompatActivity() {
 
         // A recreation keeps nothing of the page: start the sign-in over.
         clearWebState {
-            if (!isDestroyed) web.loadUrl(START_URL)
+            if (!isDestroyed) { if(isTv()) loadTvLogin(true) else web.loadUrl(START_URL) }
         }
         handler.postDelayed(poll, POLL_MS)
     }
 
+    private fun loadTvLogin(desktop: Boolean) {
+        tvControls?.selectMode(desktop)
+        pageFocused=false
+        val web=binding.wgkVkLoginWeb
+        web.stopLoading()
+        web.settings.userAgentString=VkLoginWebMode.userAgent(originalUserAgent,desktop)
+        web.settings.useWideViewPort=true; web.settings.loadWithOverviewMode=true
+        web.settings.textZoom=if(desktop) 100 else 120
+        web.setInitialScale(0)
+        binding.wgkVkLoginStatus.setText(if(desktop) R.string.wgkt_vk_qr_hint else R.string.wgkt_vk_phone_hint)
+        web.loadUrl(START_URL)
+    }
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = if(tvControls?.dispatch(event)==true) true else super.dispatchKeyEvent(event)
+    override fun onPause() { tvControls?.cancelGesture(); super.onPause() }
+
     private fun applyInsets() {
+        val left=binding.root.paddingLeft; val right=binding.root.paddingRight; val bottom=binding.root.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(binding.wgkVkLoginRoot) { _, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
             )
             // The keyboard counts: the page's fields sit low on a phone.
             binding.wgkVkLoginToolbar.updatePadding(top = bars.top)
-            binding.root.updatePadding(left = bars.left, right = bars.right, bottom = bars.bottom)
+            binding.root.updatePadding(left = left + bars.left, right = right + bars.right, bottom = bottom + bars.bottom)
             WindowInsetsCompat.CONSUMED
         }
     }
@@ -177,6 +216,7 @@ class VkLoginActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(poll)
+        tvControls?.cancelGesture()
         binding.wgkVkLoginWeb.apply {
             stopLoading()
             destroy()

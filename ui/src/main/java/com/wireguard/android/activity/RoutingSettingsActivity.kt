@@ -28,6 +28,7 @@ import com.wireguard.android.tether.TetherSettings
 import com.wireguard.android.tether.formatRoutingDate
 import com.wireguard.android.tether.formatTetherBytes
 import com.wireguard.android.util.applicationScope
+import com.wireguard.android.util.tvLayoutWrapped
 import com.wireguard.android.util.localeWrapped
 import com.wireguard.android.util.lockPortraitOnPhone
 import kotlinx.coroutines.async
@@ -50,7 +51,7 @@ private const val TAG = "WireGuard/RoutingSettings"
  */
 class RoutingSettingsActivity : AppCompatActivity() {
 
-    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.localeWrapped())
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.localeWrapped().tvLayoutWrapped())
 
     private lateinit var binding: RoutingSettingsActivityBinding
 

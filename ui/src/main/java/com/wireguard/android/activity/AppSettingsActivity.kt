@@ -67,6 +67,7 @@ import com.wireguard.android.util.ThemeMode
 import com.wireguard.android.util.applicationScope
 import com.wireguard.android.util.formatConfigLoadedAt
 import com.wireguard.android.util.formatSubscriptionDay
+import com.wireguard.android.util.tvLayoutWrapped
 import com.wireguard.android.util.localeWrapped
 import com.wireguard.android.util.isTv
 import com.wireguard.android.util.lockPortraitOnPhone
@@ -93,7 +94,7 @@ import java.time.Instant
  */
 class AppSettingsActivity : AppCompatActivity() {
 
-    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.localeWrapped())
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.localeWrapped().tvLayoutWrapped())
 
     private lateinit var binding: AppSettingsActivityBinding
     private lateinit var tether: TetherToggle

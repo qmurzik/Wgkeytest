@@ -4,10 +4,13 @@
  */
 package com.wireguard.android.activity
 
+import com.wireguard.android.util.lockPortraitOnPhone
+
 import android.content.Context
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.databinding.CallbackRegistry
+import com.wireguard.android.util.tvLayoutWrapped
 import com.wireguard.android.util.localeWrapped
 import androidx.databinding.CallbackRegistry.NotifierCallback
 import androidx.lifecycle.lifecycleScope
@@ -25,7 +28,7 @@ abstract class BaseActivity : AppCompatActivity() {
         // Protects against cases where the applicationContext locale was corrupted
         // by a deprecated updateConfiguration() call, which would otherwise cause
         // Activity recreation (e.g., on theme toggle) to inherit the wrong locale.
-        super.attachBaseContext(newBase.localeWrapped())
+        super.attachBaseContext(newBase.localeWrapped().tvLayoutWrapped())
     }
     private val selectionChangeRegistry = SelectionChangeRegistry()
     private var created = false
@@ -49,6 +52,7 @@ abstract class BaseActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lockPortraitOnPhone()
 
         // Restore the saved tunnel if there is one; otherwise grab it from the arguments.
         val savedTunnelName = when {

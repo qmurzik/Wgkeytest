@@ -21,19 +21,24 @@ fun Context.isTv(): Boolean {
         packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 }
 
-/**
- * The portrait lock the phone screens used to carry in the manifest, applied from
- * code so a TV is left out.
- *
- * A manifest screenOrientation cannot be qualified by device, and a TV box does
- * not ignore it: the activity comes up sideways on a display that never
- * rotates, or letterboxed to a phone's shape. The phone still wants the lock —
- * its settings screens are a single column laid out for a tall window — so the
- * lock stays, but as a request made here, before the content view is set, and
- * only when the device is not a TV.
- */
+/** TV boxes must request landscape explicitly; phones retain portrait. */
+@Suppress("SourceLockedOrientationActivity")
 fun Activity.lockPortraitOnPhone() {
-    if (isTv()) return
-    @Suppress("SourceLockedOrientationActivity")
-    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    requestedOrientation = if (isTv()) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+}
+
+/** Some Leanback boxes incorrectly report NORMAL UI mode. */
+fun Context.tvLayoutWrapped(): Context {
+    if (!isTv() || resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION) return this
+    return createConfigurationContext(Configuration(resources.configuration).apply {
+        uiMode = (uiMode and Configuration.UI_MODE_TYPE_MASK.inv()) or Configuration.UI_MODE_TYPE_TELEVISION
+    })
+}
+
+fun android.widget.TextView.tvRemoteFocus() {
+    isFocusable = true
+    minHeight = (56 * resources.displayMetrics.density).toInt()
+    backgroundTintList = null
+    setBackgroundResource(com.wireguard.android.R.drawable.wgk_tv_focus_outline_bg)
+    setTextColor(context.getColor(com.wireguard.android.R.color.wgk_on_surface))
 }
