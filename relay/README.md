@@ -1,6 +1,6 @@
 # WGKeyTest pairing relay
 
-Production: **https://wgkeytest-pairing.qmurzik7.workers.dev**. The Worker and D1 database belong to qmurzik's Cloudflare account. No ChatGPT hosting, external scripts, fonts, analytics or third-party relay fallback is used.
+Production: **https://wgkeytest-pairing.qmurzik7.workers.dev**. The Worker and D1 database belong to qmurzik's Cloudflare account. external scripts, fonts, analytics or third-party relay fallback is used.
 
 The phone needs no account. A random QR session lasts 120 seconds. Owner and sender use separate 256-bit bearer capabilities, stored only as SHA-256 digests. The phone encrypts the WGKeyBot key for the TV with P-256 ECDH, HKDF-SHA256 and AES-256-GCM. The public key travels in the URL fragment and is removed from browser history. The relay never receives plaintext keys or VK login credentials.
 
