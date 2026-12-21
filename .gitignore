@@ -34,3 +34,5 @@ info/
 *.p12
 *.pem
 *.key
+
+relay/dist/

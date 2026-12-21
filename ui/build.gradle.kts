@@ -31,7 +31,7 @@ android {
         // absent; release.yml passes the repository it is running in.
         buildConfigField("String", "RELEASES_REPO",
             "\"${providers.gradleProperty("wgkReleasesRepo").getOrElse("")}\"")
-        buildConfigField("String", "PAIRING_RELAY_URL", "\"https://wgkeybot-tv-pairing.qmurzik7.chatgpt.site\"")
+        buildConfigField("String", "PAIRING_RELAY_URL", "\"https://wgkeytest-pairing.qmurzik7.workers.dev\"")
         ndk {
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a"))
         }

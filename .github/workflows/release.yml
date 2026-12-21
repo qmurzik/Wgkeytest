@@ -26,6 +26,11 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check pairing relay
+        run: node --test relay/worker.test.mjs
       - name: Restore private signing key
         env:
           TV_SIGNING_KEY: ${{ secrets.TV_SIGNING_KEY }}

@@ -1,0 +1,24 @@
+{
+  "main_module": "worker.mjs",
+  "compatibility_date": "2026-12-21",
+  "bindings": [
+    {
+      "type": "d1",
+      "name": "DB",
+      "database_id": "a4a7d752-63cb-4ec6-a863-9a9302049b7b"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false,
+      "head_sampling_rate": 0.1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    },
+    "redact_query_string": true
+  }
+}
